@@ -1,0 +1,46 @@
+name: Publish photography site
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pages.yml']
+
+permissions: {}
+
+concurrency:
+  group: photography-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Prepare the archived photography site
+        shell: bash
+        run: |
+          git clone --depth 1 --branch archive-personal-site-2026-10-21 https://github.com/InnJan/InnJan.github.io.git "$RUNNER_TEMP/archive"
+          test "$(git -C "$RUNNER_TEMP/archive" rev-parse HEAD)" = 530204db0434778a1093b70b7987e0507605e9fb
+          mkdir site
+          git -C "$RUNNER_TEMP/archive" archive HEAD | tar -xf - -C site
+          rm site/CNAME
+          sed -i 's/yinjinghang\.com/photography.yinjinghang.com/g' site/*.html site/robots.txt site/sitemap.xml site/security.txt site/.well-known/security.txt
+          test -s site/index.html
+          test -s site/photography.html
+          test -d site/assets
+      - name: Upload static site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+          include-hidden-files: true
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+    steps:
+      - name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@v4
